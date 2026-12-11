@@ -1747,11 +1747,25 @@ export function applyVisibility(node) {
     if (hide && !row.hasAttribute("data-comfy-bridge-hidden")) {
       row.setAttribute("data-comfy-bridge-hidden", "");
       row.style.setProperty("display", "none", "important");
+      redrawHostWires();
     } else if (!hide && row.hasAttribute("data-comfy-bridge-hidden")) {
       row.removeAttribute("data-comfy-bridge-hidden");
       row.style.removeProperty("display");
+      redrawHostWires();
     }
   }
+}
+
+// SpaghUI draws wires from pin positions when it renders. Rows that a pack's script hides or
+// shows afterwards move the pins, so ask the editor to draw its wires again (once per frame).
+let wiresQueued = false;
+function redrawHostWires() {
+  if (wiresQueued || typeof globalThis.drawWires !== "function") return;
+  wiresQueued = true;
+  requestAnimationFrame(() => {
+    wiresQueued = false;
+    safe(() => globalThis.drawWires());
+  });
 }
 
 // Scripts that grow output sockets (WAS) remove the unused ones from node.outputs; SpaghUI
@@ -1768,9 +1782,11 @@ function applyOutputVisibility(node, card) {
     if (hide && !row.hasAttribute("data-comfy-bridge-hidden")) {
       row.setAttribute("data-comfy-bridge-hidden", "");
       row.style.setProperty("display", "none", "important");
+      redrawHostWires();
     } else if (!hide && row.hasAttribute("data-comfy-bridge-hidden")) {
       row.removeAttribute("data-comfy-bridge-hidden");
       row.style.removeProperty("display");
+      redrawHostWires();
     }
   }
 }
@@ -1793,6 +1809,8 @@ function observeGeometry(node, panel) {
     const width = card.offsetWidth;
     const height = card.offsetHeight;
     if (!width || !height || (last && last[0] === width && last[1] === height)) return;
+    // The card changed size after SpaghUI drew it (pack DOM loaded late): the pins moved.
+    if (last) redrawHostWires();
     last = [width, height];
     node.size = [...last];
     // Do not call setSize: the dimensions have already been applied by SpaghUI.
