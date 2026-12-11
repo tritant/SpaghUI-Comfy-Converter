@@ -158,10 +158,6 @@ export function render(panel) {
   const id = el("input", undefined, "width:100%;box-sizing:border-box");
   id.type = "text";
   id.placeholder = "Pack name (optional, e.g. minimax_h3_extender)";
-  const replaceRow = el("label", undefined, "display:flex;gap:6px;align-items:center");
-  const replace = el("input");
-  replace.type = "checkbox";
-  replaceRow.append(replace, el("span", "Replace an existing converted pack"));
   const depsRow = el("label", undefined, "display:flex;gap:6px;align-items:center");
   const deps = el("input");
   deps.type = "checkbox";
@@ -203,7 +199,8 @@ export function render(panel) {
     if (!chosen) return;
     const query = new URLSearchParams();
     if (id.value.trim()) query.set("id", id.value.trim());
-    if (replace.checked) query.set("force", "1");
+    // Converting a pack again updates it (user data is kept).
+    query.set("force", "1");
     if (deps.checked) query.set("deps", "1");
     run(`Converting ${chosen.name}…`, () => uploadArchive(chosen, query));
   });
@@ -211,7 +208,7 @@ export function render(panel) {
     button("Convert ZIP…", () => { file.value = ""; file.click(); }),
     button("Convert GitHub", () => run("Downloading and converting…", () => fetch(`${API}/github`, {
       method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ url: url.value.trim(), id: id.value.trim(), force: replace.checked, deps: deps.checked }),
+      body: JSON.stringify({ url: url.value.trim(), id: id.value.trim(), force: true, deps: deps.checked }),
     }))),
   );
   const packs = el("div", undefined, "display:grid;gap:6px;max-height:320px;overflow:auto");
@@ -227,6 +224,6 @@ export function render(panel) {
     }
   }
   const check = button("Check installed packs (dependencies, errors)", refreshPacks);
-  root.append(info, id, replaceRow, depsRow, url, actions, file, status, details, check, packs);
+  root.append(info, id, depsRow, url, actions, file, status, details, check, packs);
   panel.append(root);
 }

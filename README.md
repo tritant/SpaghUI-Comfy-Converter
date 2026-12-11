@@ -16,7 +16,7 @@ Restart SpaghUI.
 2. Click **Convert ZIP…** and choose a pack's ZIP, or paste its GitHub link and click **Convert GitHub**.
 3. Restart SpaghUI.
 
-The pack's nodes now show in the node list. To update a pack, convert it again with **Replace an existing converted pack** ticked.
+The pack's nodes now show in the node list. To update a pack, just convert it again.
 
 ## What works
 

@@ -1762,7 +1762,8 @@ let wiresQueued = false;
 function redrawHostWires() {
   if (wiresQueued || typeof globalThis.drawWires !== "function") return;
   wiresQueued = true;
-  requestAnimationFrame(() => {
+  // A microtask: the wires follow the pins before the browser paints, so they never jump.
+  queueMicrotask(() => {
     wiresQueued = false;
     safe(() => globalThis.drawWires());
   });
@@ -1886,8 +1887,12 @@ export function render(panel, ctx, info) {
       container.remove();
     }
   });
-  // SpaghUI appends the panel to its card right after render(); restore then.
-  queueMicrotask(() => restoreInteraction(node));
+  // SpaghUI appends the panel to its card right after render(); restore then. Rows the pack
+  // hides are hidden in the same task, before the browser paints the card and its wires.
+  queueMicrotask(() => {
+    restoreInteraction(node);
+    if (container.parentNode === panel) applyVisibility(node);
+  });
   requestAnimationFrame(() => {
     if (container.parentNode === panel) {
       restoreInteraction(node);
