@@ -457,6 +457,7 @@ class ComfyNodeBase {
     wrapper.append(element);
     container.append(wrapper);
     widget.__wrapper = wrapper;
+    watchDomWidgetFit(widget);
     return widget;
   }
 
@@ -1762,6 +1763,54 @@ export function applyVisibility(node) {
       redrawHostWires();
     }
   }
+}
+
+// A pack sizes its DOM widget for ComfyUI's layout (fonts, node width). In SpaghUI the content
+// can need more room (wrapped button rows): when the pack's own root clips its content, the
+// row grows to fit it. A stylesheet rule wins over the pack's inline sizes, which it rewrites.
+let fitStyle = null;
+function ensureFitStyle() {
+  if (fitStyle || typeof document === "undefined") return;
+  fitStyle = document.createElement("style");
+  fitStyle.textContent = ".comfy-bridge-dom-widget[data-bridge-fit]{min-height:var(--bridge-fit-min)!important}";
+  document.head.append(fitStyle);
+}
+
+function fitDomWidget(widget) {
+  const element = widget.element;
+  const wrapper = widget.__wrapper;
+  if (!element?.isConnected || !wrapper?.isConnected) return;
+  const before = wrapper.getAttribute("data-bridge-fit");
+  wrapper.removeAttribute("data-bridge-fit");
+  const over = element.scrollHeight - element.clientHeight;
+  if (over > 1 && getComputedStyle(element).overflowY !== "visible") {
+    ensureFitStyle();
+    const wanted = `${Math.ceil(wrapper.offsetHeight + over)}px`;
+    wrapper.style.setProperty("--bridge-fit-min", wanted);
+    wrapper.setAttribute("data-bridge-fit", "");
+    if (before === null || wrapper.dataset.bridgeFitLast !== wanted) redrawHostWires();
+    wrapper.dataset.bridgeFitLast = wanted;
+  } else if (before !== null) {
+    delete wrapper.dataset.bridgeFitLast;
+    redrawHostWires();
+  }
+}
+
+function watchDomWidgetFit(widget) {
+  if (typeof ResizeObserver === "undefined" || typeof MutationObserver === "undefined") return;
+  let queued = false;
+  const schedule = () => {
+    if (queued) return;
+    queued = true;
+    requestAnimationFrame(() => { queued = false; fitDomWidget(widget); });
+  };
+  const resize = new ResizeObserver(schedule);
+  resize.observe(widget.element);
+  const mutation = new MutationObserver(schedule);
+  mutation.observe(widget.element, { childList: true, subtree: true, characterData: true });
+  const previous = widget.onRemove;
+  widget.onRemove = () => { resize.disconnect(); mutation.disconnect(); previous?.(); };
+  widget.__bridgeFit = schedule;
 }
 
 // SpaghUI draws wires from pin positions when it renders. Rows that a pack's script hides or

@@ -19,7 +19,7 @@ import zipfile
 from . import report
 from .jsrewrite import rewrite_script
 
-CONVERTER_VERSION = "2.0.4"
+CONVERTER_VERSION = "2.0.5"
 HERE = Path(__file__).resolve().parent.parent
 RUNTIME = HERE / "runtime"
 WEB_RUNTIME = HERE / "web_runtime"
