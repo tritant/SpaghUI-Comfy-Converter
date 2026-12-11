@@ -1697,6 +1697,28 @@ function syncFromParams(node, ctx) {
   }
 }
 
+// A SpaghUI field edit updates the node's params without always redrawing it, so the pack's
+// widget callbacks (live previews such as the Extender's resolution) would only run at the
+// next redraw. Listen on the card and run them as soon as a field changes.
+const WATCHED_CARDS = new WeakMap();
+function watchNativeFields(node, card) {
+  if (!card) return;
+  WATCHED_CARDS.set(card, node);
+  if (card.dataset.comfyBridgeFields) return;
+  card.dataset.comfyBridgeFields = "1";
+  const sync = event => {
+    if (!event.target?.closest?.("[data-param]")) return;
+    queueMicrotask(() => {
+      const owner = WATCHED_CARDS.get(card);
+      const ctx = owner?.__bridge.ctx;
+      if (!ctx?.getParams || owner.__bridge.detached) return;
+      syncFromParams(owner, { params: safe(() => ctx.getParams()) || ctx.params });
+    });
+  };
+  card.addEventListener("input", sync);
+  card.addEventListener("change", sync);
+}
+
 function syncConnections(node) {
   const before = { ...node.__bridge.connected };
   for (const name of node.__bridge.widgetPorts || []) {
@@ -1948,7 +1970,10 @@ export function render(panel, ctx, info) {
   // hides are hidden in the same task, before the browser paints the card and its wires.
   queueMicrotask(() => {
     restoreInteraction(node);
-    if (container.parentNode === panel) applyVisibility(node);
+    if (container.parentNode === panel) {
+      applyVisibility(node);
+      watchNativeFields(node, panel.closest(".node"));
+    }
   });
   requestAnimationFrame(() => {
     if (container.parentNode === panel) {
