@@ -1230,10 +1230,16 @@ function stateOf(node) {
   const widgetsValues = [];
   for (const widget of node.widgets || []) {
     if (widget.serialize === false || widget.options?.serialize === false) continue;
+    // A SpaghUI field keeps its value in the node's params: only its place is recorded, so a
+    // field change (a new seed after a run) does not rewrite the state and clear the results.
+    if (widget.name && node.__bridge.fields.has(widget.name)) {
+      widgetsValues.push({ __bridge_field: widget.name });
+      continue;
+    }
     let value;
     try { value = widget.value; } catch { continue; }
     widgetsValues.push(value === undefined ? null : value);
-    if (!widget.name || node.__bridge.fields.has(widget.name) || widget.element || value === undefined) continue;
+    if (!widget.name || widget.element || value === undefined) continue;
     node.__bridge.extra[widget.name] = value;
   }
   return JSON.stringify({ v: 1, properties: node.properties, extra: node.__bridge.extra, widgets_values: widgetsValues });
@@ -1647,7 +1653,9 @@ function createNode(graph, ctx, info) {
     try {
       if (Array.isArray(saved.widgets_values) && node.configure !== ComfyNodeBase.prototype.configure) {
         // The pack rebuilds its own widgets from widgets_values (rgthree's Power Lora Loader rows).
-        node.configure({ ...node.serialize(), properties: saved.properties || {}, widgets_values: saved.widgets_values });
+        const widgetsValues = saved.widgets_values.map(value => value && typeof value === "object" && "__bridge_field" in value
+          ? readField(node, value.__bridge_field) : value);
+        node.configure({ ...node.serialize(), properties: saved.properties || {}, widgets_values: widgetsValues });
       } else {
         node.onConfigure?.(node.serialize());
       }
